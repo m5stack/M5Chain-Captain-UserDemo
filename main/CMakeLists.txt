@@ -15,6 +15,7 @@ set(CHAIN_CAPTAIN_ASSET_PYTHON
 )
 
 include("${CMAKE_CURRENT_LIST_DIR}/assets/assets.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/assets/cat_screensaver.cmake")
 
 option(CHAIN_CAPTAIN_DISPLAY_FPS_DEBUG "Log display FPS once per second" OFF)
 
@@ -51,6 +52,8 @@ idf_component_register(
         smooth_ui_toolkit
         wear_levelling
 )
+
+chain_captain_configure_cat_screensaver(${COMPONENT_LIB})
 
 if(CHAIN_CAPTAIN_DISPLAY_FPS_DEBUG)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE CHAIN_CAPTAIN_DISPLAY_FPS_DEBUG=1)

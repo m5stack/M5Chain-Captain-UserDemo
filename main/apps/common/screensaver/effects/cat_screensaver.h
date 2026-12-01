@@ -22,14 +22,16 @@ public:
     void draw(lgfx::LGFX_Sprite& canvas) const override;
 
 private:
+    CatGarden _garden;
+    std::uint32_t _last_tick = 0;
+
+#ifdef CHAIN_CAPTAIN_ENABLE_CAT_SPRITES
     enum class State : std::uint8_t { Walk, Run, Idle, Clean, Paw, Sleep, Jump };
 
     void transition();
     void chooseDestination();
     void startJump();
     void drawShadow(lgfx::LGFX_Sprite& canvas) const;
-
-    CatGarden _garden;
 
     State _state                  = State::Walk;
     bool _facing_right            = true;
@@ -43,10 +45,10 @@ private:
     float _target_y               = 0.0F;
     float _speed                  = 0.0F;
     int _frame                    = 0;
-    std::uint32_t _last_tick      = 0;
     std::uint32_t _frame_timer    = 0;
     std::uint32_t _state_timer    = 0;
     std::uint32_t _state_duration = 0;
+#endif
 };
 
 }  // namespace screensaver

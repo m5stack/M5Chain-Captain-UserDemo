@@ -5,16 +5,21 @@
  */
 #include "cat_screensaver.h"
 
-#include <M5GFX.h>
+#ifdef CHAIN_CAPTAIN_ENABLE_CAT_SPRITES
+#include "cat_sprites.h"
+
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <assets/assets.h>
+#include <iterator>
 #include <tools/random/random.hpp>
+#else
+#include <mooncake_log.h>
+#endif
 
 namespace {
 
 constexpr std::uint32_t TickInterval = 33;
+#ifdef CHAIN_CAPTAIN_ENABLE_CAT_SPRITES
 constexpr int FrameSize              = 96;
 constexpr int PixelScale             = 3;  // 1x source tiles (32px) -> 3x on-screen
 constexpr float WalkSpeed            = 56.0F;
@@ -39,16 +44,6 @@ constexpr int CatLeftPad  = 21;  // empty pixels from frame left to the cat's bo
 constexpr int CatRightPad = 22;  // empty pixels from the cat's body to frame right
 constexpr int CatTopPad   = 60;  // empty pixels from frame top to the cat's body
 constexpr int EdgeReach   = 18;  // breathing room left at each border
-
-// A cropped frame plus the offset of its content within the original 32x32 tile,
-// in tile pixels. Drawing at (_draw_x + ox*PixelScale, _draw_y + oy*PixelScale)
-// reproduces the exact on-screen body position the full tile used to occupy, so
-// frames of different sizes stay aligned across an animation.
-struct CatFrame {
-    const gfx_image_dsc_t* image;
-    int ox;
-    int oy;
-};
 
 template <typename DestinationPixel>
 void blitCatFrame(lgfx::LGFX_Sprite& canvas, const gfx_image_dsc_t& image, int base_x, int base_y)
@@ -94,110 +89,7 @@ void blitCatFrame(lgfx::LGFX_Sprite& canvas, const gfx_image_dsc_t& image, int b
     }
 }
 
-constexpr std::array<CatFrame, 8> WalkRightFrames  = {{
-    {&image_cat_walk_right_0, 10, 21},
-    {&image_cat_walk_right_1, 9, 20},
-    {&image_cat_walk_right_2, 7, 20},
-    {&image_cat_walk_right_3, 7, 20},
-    {&image_cat_walk_right_4, 7, 21},
-    {&image_cat_walk_right_5, 8, 20},
-    {&image_cat_walk_right_6, 9, 20},
-    {&image_cat_walk_right_7, 10, 20},
-}};
-constexpr std::array<CatFrame, 8> WalkLeftFrames   = {{
-    {&image_cat_walk_left_0, 9, 21},
-    {&image_cat_walk_left_1, 9, 20},
-    {&image_cat_walk_left_2, 9, 20},
-    {&image_cat_walk_left_3, 9, 20},
-    {&image_cat_walk_left_4, 9, 21},
-    {&image_cat_walk_left_5, 9, 20},
-    {&image_cat_walk_left_6, 8, 20},
-    {&image_cat_walk_left_7, 9, 20},
-}};
-constexpr std::array<CatFrame, 4> IdleRightFrames  = {{
-    {&image_cat_idle_right_0, 9, 20},
-    {&image_cat_idle_right_1, 9, 20},
-    {&image_cat_idle_right_2, 9, 20},
-    {&image_cat_idle_right_3, 9, 20},
-}};
-constexpr std::array<CatFrame, 4> IdleLeftFrames   = {{
-    {&image_cat_idle_left_0, 11, 20},
-    {&image_cat_idle_left_1, 11, 20},
-    {&image_cat_idle_left_2, 11, 20},
-    {&image_cat_idle_left_3, 11, 20},
-}};
-constexpr std::array<CatFrame, 4> SleepFrames      = {{
-    {&image_cat_sleep_0, 8, 24},
-    {&image_cat_sleep_1, 8, 24},
-    {&image_cat_sleep_2, 8, 24},
-    {&image_cat_sleep_3, 8, 24},
-}};
-constexpr std::array<CatFrame, 8> RunRightFrames   = {{
-    {&image_cat_run_right_0, 10, 21},
-    {&image_cat_run_right_1, 9, 20},
-    {&image_cat_run_right_2, 7, 19},
-    {&image_cat_run_right_3, 8, 20},
-    {&image_cat_run_right_4, 9, 22},
-    {&image_cat_run_right_5, 9, 21},
-    {&image_cat_run_right_6, 10, 20},
-    {&image_cat_run_right_7, 10, 21},
-}};
-constexpr std::array<CatFrame, 8> RunLeftFrames    = {{
-    {&image_cat_run_left_0, 9, 21},
-    {&image_cat_run_left_1, 8, 20},
-    {&image_cat_run_left_2, 8, 19},
-    {&image_cat_run_left_3, 8, 20},
-    {&image_cat_run_left_4, 9, 22},
-    {&image_cat_run_left_5, 9, 21},
-    {&image_cat_run_left_6, 9, 20},
-    {&image_cat_run_left_7, 9, 21},
-}};
-constexpr std::array<CatFrame, 4> CleanRightFrames = {{
-    {&image_cat_clean_right_0, 9, 20},
-    {&image_cat_clean_right_1, 9, 21},
-    {&image_cat_clean_right_2, 9, 21},
-    {&image_cat_clean_right_3, 9, 20},
-}};
-constexpr std::array<CatFrame, 4> CleanLeftFrames  = {{
-    {&image_cat_clean_left_0, 10, 20},
-    {&image_cat_clean_left_1, 10, 21},
-    {&image_cat_clean_left_2, 10, 21},
-    {&image_cat_clean_left_3, 10, 20},
-}};
-constexpr std::array<CatFrame, 6> PawRightFrames   = {{
-    {&image_cat_paw_right_0, 10, 21},
-    {&image_cat_paw_right_1, 10, 20},
-    {&image_cat_paw_right_2, 11, 20},
-    {&image_cat_paw_right_3, 10, 21},
-    {&image_cat_paw_right_4, 10, 20},
-    {&image_cat_paw_right_5, 10, 20},
-}};
-constexpr std::array<CatFrame, 6> PawLeftFrames    = {{
-    {&image_cat_paw_left_0, 9, 21},
-    {&image_cat_paw_left_1, 9, 20},
-    {&image_cat_paw_left_2, 8, 20},
-    {&image_cat_paw_left_3, 7, 21},
-    {&image_cat_paw_left_4, 8, 20},
-    {&image_cat_paw_left_5, 9, 20},
-}};
-constexpr std::array<CatFrame, 7> JumpRightFrames  = {{
-    {&image_cat_jump_right_0, 9, 20},
-    {&image_cat_jump_right_1, 9, 16},
-    {&image_cat_jump_right_2, 9, 15},
-    {&image_cat_jump_right_3, 9, 14},
-    {&image_cat_jump_right_4, 9, 21},
-    {&image_cat_jump_right_5, 9, 22},
-    {&image_cat_jump_right_6, 9, 21},
-}};
-constexpr std::array<CatFrame, 7> JumpLeftFrames   = {{
-    {&image_cat_jump_left_0, 11, 20},
-    {&image_cat_jump_left_1, 8, 16},
-    {&image_cat_jump_left_2, 8, 15},
-    {&image_cat_jump_left_3, 9, 14},
-    {&image_cat_jump_left_4, 10, 21},
-    {&image_cat_jump_left_5, 10, 22},
-    {&image_cat_jump_left_6, 10, 21},
-}};
+#endif
 
 }  // namespace
 
@@ -205,8 +97,10 @@ namespace screensaver {
 
 void CatScreensaver::init(int width, int height, std::uint32_t now)
 {
-    auto& random = smooth_ui_toolkit::Random::getInstance();
     _garden.init(now);
+    _last_tick = now;
+#ifdef CHAIN_CAPTAIN_ENABLE_CAT_SPRITES
+    auto& random = smooth_ui_toolkit::Random::getInstance();
     _width       = width;
     _height      = height;
     _x           = static_cast<float>(std::max(0, width - FrameSize)) * 0.3F;
@@ -214,15 +108,20 @@ void CatScreensaver::init(int width, int height, std::uint32_t now)
     _draw_x      = static_cast<int>(std::lround(_x));
     _draw_y      = static_cast<int>(std::lround(_y));
     _frame       = 0;
-    _last_tick   = now;
     _frame_timer = 0;
     _state_timer = 0;
     _state       = State::Walk;
     _speed       = WalkSpeed;
     chooseDestination();
     _state_duration = random.getInt(3000, 7000);
+#else
+    (void)width;
+    (void)height;
+    mclog::tagInfo("Screensaver", "Garden only. To enable the cat sprites, see main/assets/README.md.");
+#endif
 }
 
+#ifdef CHAIN_CAPTAIN_ENABLE_CAT_SPRITES
 void CatScreensaver::chooseDestination()
 {
     auto& random       = smooth_ui_toolkit::Random::getInstance();
@@ -255,11 +154,12 @@ void CatScreensaver::startJump()
     if (room < 45.0F) _facing_right = !_facing_right;
     const float distance = std::min(60.0F, std::max(0.0F, _facing_right ? right - _x : _x - left));
     _state               = State::Jump;
-    _state_duration      = JumpFrameMs * JumpRightFrames.size();
+    _state_duration      = JumpFrameMs * std::size(JumpRightFrames);
     _target_x            = _x + (_facing_right ? distance : -distance);
     _target_y            = _y;
     _speed               = distance * 1000.0F / _state_duration;
 }
+#endif
 
 bool CatScreensaver::update(std::uint32_t now)
 {
@@ -267,13 +167,14 @@ bool CatScreensaver::update(std::uint32_t now)
     if (elapsed < TickInterval) {
         return false;
     }
-    _last_tick = now;
+    _last_tick   = now;
+    bool changed = _garden.update(now);
+#ifdef CHAIN_CAPTAIN_ENABLE_CAT_SPRITES
     // Pausing the simulator must not teleport the cat across the screen.
     const std::uint32_t dt = std::min(elapsed, std::uint32_t{100});
     _frame_timer += dt;
     _state_timer += dt;
 
-    bool changed                 = _garden.update(now);
     const std::uint32_t frame_ms = [&]() {
         switch (_state) {
             case State::Walk:
@@ -296,21 +197,21 @@ bool CatScreensaver::update(std::uint32_t now)
     const int frame_count = [&]() {
         switch (_state) {
             case State::Walk:
-                return static_cast<int>(WalkRightFrames.size());
+                return static_cast<int>(std::size(WalkRightFrames));
             case State::Run:
-                return static_cast<int>(RunRightFrames.size());
+                return static_cast<int>(std::size(RunRightFrames));
             case State::Idle:
-                return static_cast<int>(IdleRightFrames.size());
+                return static_cast<int>(std::size(IdleRightFrames));
             case State::Clean:
-                return static_cast<int>(CleanRightFrames.size());
+                return static_cast<int>(std::size(CleanRightFrames));
             case State::Paw:
-                return static_cast<int>(PawRightFrames.size());
+                return static_cast<int>(std::size(PawRightFrames));
             case State::Sleep:
-                return static_cast<int>(SleepFrames.size());
+                return static_cast<int>(std::size(SleepFrames));
             case State::Jump:
-                return static_cast<int>(JumpRightFrames.size());
+                return static_cast<int>(std::size(JumpRightFrames));
         }
-        return static_cast<int>(WalkRightFrames.size());
+        return static_cast<int>(std::size(WalkRightFrames));
     }();
     if (_frame_timer >= frame_ms) {
         _frame_timer -= frame_ms;
@@ -351,9 +252,11 @@ bool CatScreensaver::update(std::uint32_t now)
         transition();
         changed = true;
     }
+#endif
     return changed;
 }
 
+#ifdef CHAIN_CAPTAIN_ENABLE_CAT_SPRITES
 void CatScreensaver::transition()
 {
     const State previous = _state;
@@ -412,10 +315,12 @@ void CatScreensaver::drawShadow(lgfx::LGFX_Sprite& canvas) const
                              PixelScale, airborne ? 30 : 65, shadow);
     }
 }
+#endif
 
 void CatScreensaver::draw(lgfx::LGFX_Sprite& canvas) const
 {
     _garden.draw(canvas);
+#ifdef CHAIN_CAPTAIN_ENABLE_CAT_SPRITES
     drawShadow(canvas);
     const CatFrame* frame = nullptr;
     const auto& pick      = [&](const auto& right, const auto& left) -> const CatFrame& {
@@ -461,6 +366,7 @@ void CatScreensaver::draw(lgfx::LGFX_Sprite& canvas) const
     } else {
         blitCatFrame<lgfx::swap565_t>(canvas, *image, base_x, base_y);
     }
+#endif
     _garden.drawDust(canvas, true);
 }
 

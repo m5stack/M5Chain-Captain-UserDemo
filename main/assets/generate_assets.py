@@ -456,6 +456,27 @@ def _swap_u16(value: int) -> int:
     return ((value & 0xFF) << 8) | (value >> 8)
 
 
+def gfx_image_definition(symbol: str, width: int, height: int, rgb_pixels: Iterable[tuple[int, int, int]]) -> str:
+    pixels = [_swap_u16(_rgb565(r, g, b)) for r, g, b in rgb_pixels]
+    values_per_line = 12
+    data_lines = [
+        "    " + ", ".join(f"0x{value:04x}" for value in pixels[offset : offset + values_per_line]) + ","
+        for offset in range(0, len(pixels), values_per_line)
+    ]
+    data = "\n".join(data_lines)
+    return (
+        f"static const uint16_t {symbol}_map[] = {{\n{data}\n}};\n\n"
+        f"const gfx_image_dsc_t {symbol} = {{\n"
+        f"    .data = {symbol}_map,\n"
+        f"    .data_size = sizeof({symbol}_map),\n"
+        f"    .width = {width},\n"
+        f"    .height = {height},\n"
+        f"    .stride = {width * 2},\n"
+        "    .format = GFX_IMAGE_FORMAT_RGB565_SWAPPED,\n"
+        "};\n"
+    )
+
+
 def _generate_gfx_image(asset: ImageAsset, temp_dir: Path) -> str:
     if asset.format != "GFX_RGB565_SWAPPED":
         raise AssetError(f"GFX converter does not support {asset.format}")
@@ -471,30 +492,10 @@ def _generate_gfx_image(asset: ImageAsset, temp_dir: Path) -> str:
     try:
         with Image.open(input_path) as source:
             image = source.convert("RGB")
-            width, height = image.size
-            pixels = [_swap_u16(_rgb565(r, g, b)) for r, g, b in image.get_flattened_data()]
+            definition = gfx_image_definition(asset.symbol, *image.size, image.get_flattened_data())
     except Exception as exc:
         raise AssetError(f"failed to convert {asset.source_name}: {exc}") from exc
-
-    values_per_line = 12
-    data_lines = [
-        "    " + ", ".join(f"0x{value:04x}" for value in pixels[offset : offset + values_per_line]) + ","
-        for offset in range(0, len(pixels), values_per_line)
-    ]
-    data = "\n".join(data_lines)
-    return (
-        f"{IMAGE_MARKER}\n"
-        '#include "../gfx_image.h"\n\n'
-        f"static const uint16_t {asset.symbol}_map[] = {{\n{data}\n}};\n\n"
-        f"const gfx_image_dsc_t {asset.symbol} = {{\n"
-        f"    .data = {asset.symbol}_map,\n"
-        f"    .data_size = sizeof({asset.symbol}_map),\n"
-        f"    .width = {width},\n"
-        f"    .height = {height},\n"
-        f"    .stride = {width * 2},\n"
-        "    .format = GFX_IMAGE_FORMAT_RGB565_SWAPPED,\n"
-        "};\n"
-    )
+    return f'{IMAGE_MARKER}\n#include "../gfx_image.h"\n\n{definition}'
 
 
 def _font_converter(explicit: Optional[Path]) -> str:

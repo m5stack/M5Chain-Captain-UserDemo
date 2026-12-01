@@ -39,6 +39,44 @@ The CMake targets `generate_assets` and `check_assets` use
 CMake. Set it to the same `.venv/bin/python` when configuring the project.
 Generation is intentionally not part of the default build.
 
+## Optional cat sprites
+
+The Cat screensavers show the animated seasonal gardens by default. To add the
+cat, download `Cat Sprite Sheet.png` from [Elthen's Pixel Art Shop](https://elthen.itch.io/2d-pixel-art-cat-sprites)
+and save the original PNG at `main/assets/images/screensaver/Cat Sprite Sheet.png`.
+See the [creator's license](https://www.patreon.com/elthen/posts/licensing-27430241)
+for the terms that apply to the sprite sheet and its derivatives.
+
+From the repository root, set up the asset Python environment.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r main/assets/requirements.txt
+```
+
+After fetching the firmware dependencies, activate ESP-IDF v5.5.5 and build
+with the cat sprites enabled. [Firmware build setup](../../README.md#build)
+
+```bash
+idf.py -DCHAIN_CAPTAIN_ENABLE_CAT_SPRITES=ON \
+    -DCHAIN_CAPTAIN_ASSET_PYTHON="$PWD/.venv/bin/python" build
+```
+
+For the simulator, fetch its dependencies and run the following from the
+repository root. [Simulator build setup](../../simu/README.md#build)
+
+```bash
+cmake -S simu -B simu/build-cat -DCHAIN_CAPTAIN_ENABLE_CAT_SPRITES=ON \
+    -DCHAIN_CAPTAIN_ASSET_PYTHON="$PWD/.venv/bin/python"
+cmake --build simu/build-cat -j
+```
+
+The build slices the sheet, mirrors the directional frames, crops the
+transparent margins and converts the frames to RGB565 under the build
+directory. Keep the sprite sheet and generated assets local. Set
+`-DCHAIN_CAPTAIN_ENABLE_CAT_SPRITES=OFF` when reusing a configured build
+directory for the garden-only version.
+
 ## Manifest
 
 The `format` prefix selects the generated descriptor and its pixel layout.

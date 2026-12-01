@@ -16,6 +16,7 @@ set(CHAIN_CAPTAIN_ASSET_PYTHON
 )
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/assets/assets.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/assets/cat_screensaver.cmake")
 
 add_custom_target(generate_assets
     COMMAND "${CHAIN_CAPTAIN_ASSET_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/assets/generate_assets.py"
@@ -96,6 +97,7 @@ add_executable(chain_captain_simulator
     ${CHAIN_CAPTAIN_ASSET_SOURCES}
 )
 target_include_directories(chain_captain_simulator PUBLIC ".")
+chain_captain_configure_cat_screensaver(chain_captain_simulator)
 if(CHAIN_CAPTAIN_DISPLAY_FPS_DEBUG)
     target_compile_definitions(chain_captain_simulator PRIVATE CHAIN_CAPTAIN_DISPLAY_FPS_DEBUG=1)
 endif()
